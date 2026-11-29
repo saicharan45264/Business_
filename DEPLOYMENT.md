@@ -18,3 +18,11 @@ Status: preparation only. Do not use a public deployment for business data until
 5. Plan a cutover: stop writes to the local app, take the final backup, restore it into the hosted database, verify business balances and stock, and only then direct users to the hosted site. Preserve the local database and backup until the new system has been verified.
 
 For setup details see [Vercel NestJS documentation](https://vercel.com/docs/frameworks/backend/nestjs) and [Render static sites](https://render.com/docs/static-sites).
+
+## WhatsApp bill sending
+
+Customer Bills now supports selecting bills and sending each selected PDF to that customer's WhatsApp number through Meta's WhatsApp Cloud API. Customer phone numbers can be entered when adding a customer or edited in View all. Enter a local 10-digit Indian number or an international number with country code.
+
+Configure these secrets on the **API host only** (Vercel for hosted use; local API environment for local use): `WHATSAPP_ACCESS_TOKEN`, `WHATSAPP_PHONE_NUMBER_ID`, and `WHATSAPP_BILL_TEMPLATE`. `WHATSAPP_TEMPLATE_LANGUAGE` defaults to `en_US`, and `WHATSAPP_GRAPH_API_VERSION` defaults to `v27.0`. The approved message template must have a **document header** and body text with two parameters, `{{1}}` for the bill number and `{{2}}` for the customer name. Example body: `Hello {{2}}, please find bill {{1}} attached.` The API uploads the generated PDF, then sends that document with the approved template. Only selected bills are sent; a failure for one bill does not stop later selected bills. The interface reports that Meta accepted a message request; actual delivery can still depend on WhatsApp recipient eligibility and delivery status.
+
+Before live use, configure a Meta WhatsApp Business Platform phone number, a long-lived access token with WhatsApp messaging permissions, and an approved utility template. Customers must have agreed to receive WhatsApp messages from the business. Never put the access token in a frontend/Vite environment variable or commit it to Git. Meta's docs: [WhatsApp Business Platform](https://developers.facebook.com/documentation/business-messaging/whatsapp/overview) and [WhatsApp message templates](https://developers.facebook.com/docs/graph-api/reference/whats-app-business-hsm/).
