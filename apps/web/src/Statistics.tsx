@@ -1,0 +1,21 @@
+import React, {useEffect, useMemo, useState} from 'react';
+import {formatBusinessDate, indiaBusinessDate} from './billDates';
+
+type Party={id:string;name:string;role?:string;to_pay?:string};
+type Bill={retailer_id?:string;sale_date?:string;current_total?:string;base_less_amount?:string;less_amount?:string};
+type Payment={party_type:string;party_name:string;payment_date:string;amount:string;discount:string};
+type Props={parties:Party[];bills:Bill[];loadPayments:()=>Promise<Payment[]>};
+const money=(value:number)=>'₹'+value.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+export function Statistics({parties,bills,loadPayments}:Props){
+ const [view,setView]=useState('outstanding'),[from,setFrom]=useState(''),[to,setTo]=useState(''),[payments,setPayments]=useState<Payment[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
+ useEffect(()=>{let active=true;loadPayments().then(p=>{if(active)setPayments(p)}).catch(()=>{if(active)setError('Could not load payment history. Please try again.')}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[]);
+ const rows=useMemo(()=>parties.filter(p=>p.role==='retailer').map(p=>{
+  const selected=bills.filter(b=>String(b.retailer_id)===String(p.id)&&(!from||String(b.sale_date).slice(0,10)>=from)&&(!to||String(b.sale_date).slice(0,10)<=to));
+  const history=payments.filter(x=>x.party_type==='customer'&&x.party_name===p.name&&Number(x.amount)>0&&(!to||x.payment_date<=to));
+  const last=history.reduce((d,x)=>x.payment_date>d?x.payment_date:d,'');
+  const discount=selected.reduce((n,b)=>n+Number(b.base_less_amount??b.less_amount??0),0)+payments.filter(x=>x.party_type==='customer'&&x.party_name===p.name&&(!from||x.payment_date>=from)&&(!to||x.payment_date<=to)).reduce((n,x)=>n+Number(x.discount||0),0);
+  return {id:p.id,name:p.name,outstanding:Number(p.to_pay||0),billed:selected.reduce((n,b)=>n+Number(b.current_total||0),0),discount,last};
+ }).filter(x=>view==='unpaid'?x.outstanding>0:true).sort((a,b)=>view==='unpaid'?(a.last||'0000').localeCompare(b.last||'0000')||b.outstanding-a.outstanding:view==='billed'?b.billed-a.billed:view==='discount'?b.discount-a.discount:b.outstanding-a.outstanding),[parties,bills,payments,from,to,view]);
+ const max=Math.max(0,...rows.map(r=>view==='billed'?r.billed:view==='discount'?r.discount:r.outstanding));
+ return <section className="statistics"><h2>Customer statistics</h2><p>Explore customer balances, bills, discounts and payment history.</p><div className="bill-filters"><label>Show<select value={view} onChange={e=>setView(e.target.value)}><option value="outstanding">Outstanding balances</option><option value="billed">Total bills</option><option value="discount">Total discounts</option><option value="unpaid">Longest since payment</option></select></label><label>From<input type="date" value={from} onChange={e=>setFrom(e.target.value)}/></label><label>To<input type="date" value={to} onChange={e=>setTo(e.target.value)}/></label><button className="secondary" onClick={()=>{setFrom('');setTo('')}}>All dates</button></div><p className="statistics-note">{view==='outstanding'?'Current outstanding balances, as of now. Date filters do not change balances.':view==='unpaid'?`Customers with an outstanding balance, ordered by their last recorded payment${to?' up to '+formatBusinessDate(to):''}. Customers with no recorded payment appear first.`:'Totals for the selected dates. Leave dates empty to include all available records.'}</p>{from&&to&&from>to?<p role="alert">The start date must be before the end date.</p>:loading?<p>Loading statistics…</p>:error?<p role="alert">{error}</p>:<div className="statistics-list">{rows.map((r,i)=>{const value=view==='billed'?r.billed:view==='discount'?r.discount:r.outstanding;return <div className="statistics-row" key={r.id}><span className="statistics-rank">{i+1}</span><div className="statistics-detail"><strong>{r.name}</strong>{view==='unpaid'&&<small>Last payment: {r.last?formatBusinessDate(r.last):'No recorded payment'}{r.last&&!to?` · as of ${formatBusinessDate(indiaBusinessDate())}`:''}</small>}<div className="statistics-track"><div style={{width:`${max?value/max*100:0}%`}}/></div></div><strong>{money(value)}</strong></div>})}{rows.length===0&&<p>No customers found.</p>}</div>}</section>
+}
