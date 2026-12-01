@@ -140,27 +140,21 @@ async function createBillPdfBase64(b:Item){beginActivity();const host=document.c
 async function exportCustomerBill(b:Item,format:'pdf'|'png'){beginActivity();const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:max-content;min-width:1100px;background:white';document.body.appendChild(host);const root=createRoot(host);try{flushSync(()=>root.render(<CustomerBill bill={b}/>));await document.fonts.ready;const logo=host.querySelector('img');if(logo&&!logo.complete)await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error('Logo could not be loaded'));});const node=host.firstElementChild as HTMLElement;const data=await toPng(node,{pixelRatio:2,backgroundColor:'#ffffff'});if(format==='png'){const a=document.createElement('a');a.download=`${billFileStem(b)}.png`;a.href=data;a.click();}else{const pdf=new jsPDF({unit:'mm',format:'a4'});const img=pdf.getImageProperties(data);const width=190,height=img.height*width/img.width;const pageHeight=277;let offset=0;while(offset<height){if(offset>0)pdf.addPage();pdf.addImage(data,'PNG',10,10-offset,width,height);offset+=pageHeight;}pdf.save(`${billFileStem(b)}.pdf`);}}catch(e){M(`Could not export bill: ${String(e)}`);}finally{root.unmount();host.remove();endActivity();}}
 async function sendSelectedCustomerBills(){const bills=visibleCustomerBills.filter(b=>selectedCustomerBillIds.includes(String(b.id)));if(!bills.length){M('Select one or more visible customer bills first');return;}if(!begin('whatsapp-bulk'))return;let accepted=0;const failures:string[]=[];const sentIds:string[]=[];try{for(const bill of bills){try{const pdfBase64=await createBillPdfBase64(bill);const r=await fetch(api+`whatsapp/customer-bills/${bill.id}/send`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pdfBase64})});const data=await r.json();if(!r.ok)throw Error(data.message||'WhatsApp could not accept this bill');accepted++;sentIds.push(String(bill.id));}catch(error){failures.push(`${bill.customer||bill.id}: ${String(error).replace(/^Error: /,'')}`);}}setSelectedCustomerBillIds(current=>current.filter(id=>!sentIds.includes(id)));M(`WhatsApp accepted ${accepted} of ${bills.length} bills.${failures.length?` Failed: ${failures.join(' | ')}`:''}`);}finally{end('whatsapp-bulk');}}
 function savePdf(b:Item){void exportCustomerBill(b,'pdf');}async function saveImage(){if(viewBill)await exportCustomerBill(viewBill,'png');}
-async function shareCustomerBill(b:Item){
- const shareApi=navigator as Navigator&{canShare?:(data:ShareData)=>boolean};
- if(!shareApi.share||!shareApi.canShare){M('Image sharing is not available in this browser. Open this page on your Android phone and try again.');return;}
- if(!begin('share-bill'))return;
- const host=document.createElement('div');host.style.cssText='position:fixed;left:-10000px;top:0;width:max-content;min-width:1100px;background:white';document.body.appendChild(host);const root=createRoot(host);
- try{
-  flushSync(()=>root.render(<CustomerBill bill={b}/>));await document.fonts.ready;
-  const logo=host.querySelector('img');if(logo&&!logo.complete)await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error('Logo could not be loaded'));});
-  const data=await toPng(host.firstElementChild as HTMLElement,{pixelRatio:2,backgroundColor:'#ffffff'});const response=await window.fetch(data);const blob=await response.blob();
-  if(!blob.size)throw new Error('The bill image is empty');
-  const formatShareAmount=(value:unknown)=>`₹${Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
-  const billDate=formatBusinessDate(b.sale_date||b.bill_date);
-  const messageLines=[`Hii, ${b.customer||'customer'}`,`${billDate} తేదీ న మీ బిల్లు ${formatShareAmount(b.current_total??b.total_bill??b.total_due)}`];
-  if(Number(b.amount_paid||0)>0)messageLines.push(`${billDate} తేదీ న మీరు చెల్లించిన అమౌంట్ ${formatShareAmount(b.amount_paid)}`);
-  messageLines.push(`మొత్తం మీరు చెల్లించాల్సిన అమౌంట్ ${formatShareAmount(b.customer_to_pay??b.to_pay??b.total_due??b.remaining)}`);
-  const message=messageLines.join('\n');
-  const file=new File([blob],`${billFileStem(b)}.png`,{type:'image/png'});const payload:ShareData={files:[file],title:`Bill for ${b.customer||'customer'}`,text:message};
-  if(!shareApi.canShare({files:[file]}))throw new Error('This browser cannot share bill images. Open the bill on your Android phone and try again.');
-  await shareApi.share(payload);
- }catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))M(`Could not share bill: ${String(e)}`);}
- finally{root.unmount();host.remove();end('share-bill');}
+function shareCustomerBill(b:Item){
+ const customer=parties.find(p=>p.role==='retailer'&&String(p.id)===String(b.retailer_id))||parties.find(p=>p.role==='retailer'&&String(p.name).trim().toLocaleLowerCase()===String(b.customer||'').trim().toLocaleLowerCase());
+ const rawPhone=String(b.phone||customer?.phone||'').trim();
+ let phone=rawPhone.replace(/\D/g,'');
+ if(phone.length===10)phone=`91${phone}`;
+ else if(phone.length===11&&phone.startsWith('0'))phone=`91${phone.slice(1)}`;
+ if(phone.length<11||phone.length>15){M(`Add a valid mobile number for ${b.customer||'this customer'} in View all before sending the bill.`);return;}
+ const formatShareAmount=(value:unknown)=>`₹${Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+ const billDate=formatBusinessDate(b.sale_date||b.bill_date);
+ const messageLines=[`Hii, ${b.customer||'customer'}`,`${billDate} తేదీ న మీ బిల్లు ${formatShareAmount(b.current_total??b.total_bill??b.total_due)}`];
+ if(Number(b.amount_paid||0)>0)messageLines.push(`${billDate} తేదీ న మీరు చెల్లించిన అమౌంట్ ${formatShareAmount(b.amount_paid)}`);
+ messageLines.push(`మొత్తం మీరు చెల్లించాల్సిన అమౌంట్ ${formatShareAmount(b.customer_to_pay??b.to_pay??b.total_due??b.remaining)}`);
+ // A WhatsApp click-to-chat link opens the saved customer's chat and pre-fills the message.
+ // The browser cannot attach a generated bill image to this link; that requires the native share sheet or WhatsApp Business API.
+ window.location.assign(`https://wa.me/${phone}?text=${encodeURIComponent(messageLines.join('\n'))}`);
 }
 async function saveStockImage(){
  const rows=(stockHistory?.rows||[]).filter(x=>Number(x.boxes)>0).sort((a,b)=>Number(b.boxes)-Number(a.boxes)||a.name.localeCompare(b.name));
