@@ -150,7 +150,9 @@ async function shareCustomerBill(b:Item){
   const logo=host.querySelector('img');if(logo&&!logo.complete)await new Promise<void>((resolve,reject)=>{logo.onload=()=>resolve();logo.onerror=()=>reject(new Error('Logo could not be loaded'));});
   const data=await toPng(host.firstElementChild as HTMLElement,{pixelRatio:2,backgroundColor:'#ffffff'});const response=await window.fetch(data);const blob=await response.blob();
   if(!blob.size)throw new Error('The bill image is empty');
-  const file=new File([blob],`${billFileStem(b)}.png`,{type:'image/png'});const payload:ShareData={files:[file],title:`Bill for ${b.customer||'customer'}`,text:"Please have a look on today's bill"};
+  const formatShareAmount=(value:unknown)=>`₹${Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
+  const message=[`Hii, ${b.customer||'customer'}`,`ఈరోజు మీ బిల్లు ${formatShareAmount(b.current_total??b.total_bill??b.total_due)}`,`మొత్తం మీరు చెల్లించాల్సిన అమౌంట్ ${formatShareAmount(b.customer_to_pay??b.to_pay??b.total_due??b.remaining)}`].join('\n');
+  const file=new File([blob],`${billFileStem(b)}.png`,{type:'image/png'});const payload:ShareData={files:[file],title:`Bill for ${b.customer||'customer'}`,text:message};
   if(!shareApi.canShare({files:[file]}))throw new Error('This browser cannot share bill images. Open the bill on your Android phone and try again.');
   await shareApi.share(payload);
  }catch(e){if(!(e instanceof DOMException&&e.name==='AbortError'))M(`Could not share bill: ${String(e)}`);}
