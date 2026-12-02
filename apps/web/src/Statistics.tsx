@@ -6,7 +6,7 @@ type Bill={retailer_id?:string;sale_date?:string;current_total?:string;base_less
 type Payment={party_type:string;party_name:string;payment_date:string;amount:string;discount:string};
 type Props={parties:Party[];bills:Bill[];loadPayments:()=>Promise<Payment[]>};
 const money=(value:number)=>'₹'+value.toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
-export function Statistics({parties,bills,loadPayments}:Props){
+export function CustomerStatistics({parties,bills,loadPayments}:Props){
  const [view,setView]=useState('outstanding'),[from,setFrom]=useState(''),[to,setTo]=useState(''),[payments,setPayments]=useState<Payment[]>([]),[error,setError]=useState(''),[loading,setLoading]=useState(true);
  useEffect(()=>{let active=true;loadPayments().then(p=>{if(active)setPayments(p)}).catch(()=>{if(active)setError('Could not load payment history. Please try again.')}).finally(()=>{if(active)setLoading(false)});return()=>{active=false}},[]);
  const rows=useMemo(()=>parties.filter(p=>p.role==='retailer').map(p=>{
