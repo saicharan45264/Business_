@@ -139,3 +139,4 @@ button:disabled[aria-busy="true"]{cursor:wait;opacity:.75}
 .biz-grid .statistics-row { min-width:0; }
 .biz-grid .statistics-detail strong { overflow-wrap:anywhere; }
 .biz-grid .statistics-row > strong { flex-shrink:0; white-space:nowrap; }
+.biz-month-button { background:transparent; color:#176039; font:inherit; font-weight:700; padding:.25rem .5rem; text-decoration:underline; text-underline-offset:.2em; }
