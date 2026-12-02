@@ -144,7 +144,7 @@ function savePdf(b:Item){void exportCustomerBill(b,'pdf');}async function saveIm
 async function shareCustomerBill(b:Item){
  const formatShareAmount=(value:unknown)=>`₹${Number(value||0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2})}`;
  const billDate=formatBusinessDate(b.sale_date||b.bill_date);
- const messageLines=[`Hii, ${b.customer||'customer'}`,`${billDate} తేదీ న మీ బిల్లు ${formatShareAmount(b.current_total??b.total_bill??b.total_due)}`];
+ const messageLines=[`${billDate} తేదీ న మీ బిల్లు ${formatShareAmount(b.current_total??b.total_bill??b.total_due)}`];
  if(Number(b.amount_paid||0)>0)messageLines.push(`${billDate} తేదీ న మీరు చెల్లించిన అమౌంట్ ${formatShareAmount(b.amount_paid)}`);
  messageLines.push(`మొత్తం మీరు చెల్లించాల్సిన అమౌంట్ ${formatShareAmount(b.customer_to_pay??b.to_pay??b.total_due??b.remaining)}`);
  const message=messageLines.join('\n');
