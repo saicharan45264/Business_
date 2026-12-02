@@ -140,3 +140,9 @@ button:disabled[aria-busy="true"]{cursor:wait;opacity:.75}
 .biz-grid .statistics-detail strong { overflow-wrap:anywhere; }
 .biz-grid .statistics-row > strong { flex-shrink:0; white-space:nowrap; }
 .biz-month-button { background:transparent; color:#176039; font:inherit; font-weight:700; padding:.25rem .5rem; text-decoration:underline; text-underline-offset:.2em; }
+.biz-activity-tables { display:grid; gap:1.5rem; }
+.biz-activity-tables input { margin-bottom:.75rem; max-width:100%; }
+.biz-activity-tables table { min-width:480px; }
+.biz-activity-tables th, .biz-activity-tables td { padding:.7rem; }
+.biz-activity-tables th { background:#eaf3ec; }
+.biz-section-divider { border:0; border-top:1px solid #cbded0; margin:2rem 0; }
