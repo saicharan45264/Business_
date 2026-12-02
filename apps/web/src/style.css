@@ -133,3 +133,9 @@ button:disabled[aria-busy="true"]{cursor:wait;opacity:.75}
 .biz-panel { background:white; border:1px solid #dbe9dc; border-radius:14px; padding:1rem; margin:1rem 0; min-width:0; }
 .biz-panel h3 { margin-top:0; } .biz-detail-grid small { display:block; color:#63796a; }
 @media(max-width:600px){.biz-calendar {gap:.2rem}.biz-day {min-height:4.5rem;padding:.25rem}.biz-day small {font-size:.58rem}.biz-card strong{font-size:1.1rem}}
+
+/* Keep ranking cards wide enough for names and amounts, with horizontal scrolling. */
+.biz-grid { display:grid; grid-auto-flow:column; grid-auto-columns:minmax(600px, 1fr); grid-template-columns:none; overflow-x:auto; overscroll-behavior-x:contain; padding-bottom:1rem; align-items:start; }
+.biz-grid .statistics-row { min-width:0; }
+.biz-grid .statistics-detail strong { overflow-wrap:anywhere; }
+.biz-grid .statistics-row > strong { flex-shrink:0; white-space:nowrap; }
