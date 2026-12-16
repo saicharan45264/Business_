@@ -236,6 +236,36 @@ export function parseFruitLineCommand(rawTranscript: string): ParsedFruitCommand
   };
 }
 
+/**
+ * Parse a spoken quantity + price when a fruit is already selected, e.g.:
+ *   "2 * 3200", "2 into 3200", "30 44", or a single number "30".
+ */
+export function parseQtyPriceCommand(
+  rawTranscript: string
+): { quantity: string; unitPrice: string; singleNumber: string } | null {
+  const cleaned = normalizeSpokenNumbers(rawTranscript);
+  if (!cleaned) return null;
+
+  const pairSep = cleaned.match(
+    /^(\d+(?:\.\d+)?)\s*(?:\*|x|×|into|times|by|at|@)\s*(\d+(?:\.\d+)?)\s*$/i
+  );
+  if (pairSep) {
+    return { quantity: pairSep[1], unitPrice: pairSep[2], singleNumber: '' };
+  }
+
+  const pairSpace = cleaned.match(/^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*$/);
+  if (pairSpace) {
+    return { quantity: pairSpace[1], unitPrice: pairSpace[2], singleNumber: '' };
+  }
+
+  const single = cleaned.match(/^(\d+(?:\.\d+)?)\s*$/);
+  if (single) {
+    return { quantity: '', unitPrice: '', singleNumber: single[1] };
+  }
+
+  return null;
+}
+
 export type VoiceTranscriptEvent = {
   transcript: string;
   isFinal: boolean;
