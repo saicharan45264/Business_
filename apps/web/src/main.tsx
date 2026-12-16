@@ -110,8 +110,8 @@ const [voiceCustomerDraft,setVoiceCustomerDraft]=useState<{text:string;seq:numbe
 const [voiceFruitDrafts,setVoiceFruitDrafts]=useState<Record<number,{text:string;seq:number}>>({});
 const voiceSeqRef=useRef(1);
 const utteranceRowRef=useRef<{utteranceId:number;rowIndex:number}|null>(null);
-const voiceStateRef=useRef({tab,customerSearch,billLines,parties,products});
-voiceStateRef.current={tab,customerSearch,billLines,parties,products};
+const voiceStateRef=useRef({tab,customerSearch,billLines,parties,products,voiceFruitDrafts});
+voiceStateRef.current={tab,customerSearch,billLines,parties,products,voiceFruitDrafts};
 function resetVoiceDrafts(){setVoiceLiveText('');setVoiceCustomerDraft(null);setVoiceFruitDrafts({});utteranceRowRef.current=null;}
 const voice=useVoiceRecognition(({transcript,isFinal,utteranceId}:VoiceTranscriptEvent)=>{
  const s=voiceStateRef.current;
@@ -130,7 +130,7 @@ const voice=useVoiceRecognition(({transcript,isFinal,utteranceId}:VoiceTranscrip
  if(utteranceRowRef.current&&utteranceRowRef.current.utteranceId===utteranceId){
   targetIndex=utteranceRowRef.current.rowIndex;
  }else{
-  const incompleteIdx=s.billLines.findIndex(line=>!line.productId||!line.boxes||!line.unitPrice);
+  const incompleteIdx=s.billLines.findIndex((line,idx)=>!(line.productId||s.voiceFruitDrafts[idx]?.text)||!line.boxes||!line.unitPrice);
   targetIndex=incompleteIdx>=0?incompleteIdx:s.billLines.length;
   utteranceRowRef.current={utteranceId,rowIndex:targetIndex};
  }
