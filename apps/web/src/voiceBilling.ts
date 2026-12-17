@@ -168,10 +168,10 @@ function normalizeSpokenNumbers(raw: string): string {
   // Remove commas inside formatted numbers like 3,200 -> 3200
   let s = raw.replace(/(\d),(\d)/g, '$1$2');
   // Fix common Web Speech homophone "to/too into 3200" -> "2 into 3200"
-  s = s.replace(/\b(?:to|too)\s+(?=(?:\*|x|×|into|times|by|at|@)\s*\d)/gi, '2 ');
+  s = s.replace(/\b(?:to|too)\s+(?=(?:\*|x|×|into|times|by|buy|at|@)\s*\d)/gi, '2 ');
   // Convert standalone number words when they appear near the multiplier
   s = s.replace(
-    /\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b(?=\s*(?:\*|x|×|into|times|by|at|@|$|\d))/gi,
+    /\b(zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)\b(?=\s*(?:\*|x|×|into|times|by|buy|at|@|$|\d))/gi,
     (m) => WORD_NUMBERS[m.toLowerCase()] ?? m
   );
   return s.trim();
@@ -191,9 +191,9 @@ export function parseFruitLineCommand(rawTranscript: string): ParsedFruitCommand
     return { fruitQuery: '', quantity: '', unitPrice: '', complete: false };
   }
 
-  // 1. Full match with explicit separator: "<fruit> <qty> into <price>"
+  // 1. Full match with explicit separator: "<fruit> <qty> by <price>"
   const fullSep = cleaned.match(
-    /^(.*?)\s+(\d+(?:\.\d+)?)\s*(?:\*|x|×|into|times|by|at|@)\s*(\d+(?:\.\d+)?)\s*$/i
+    /^(.*?)\s+(\d+(?:\.\d+)?)\s*(?:\*|x|×|into|times|by|buy|at|@)\s*(\d+(?:\.\d+)?)\s*$/i
   );
   if (fullSep) {
     return {
@@ -204,9 +204,9 @@ export function parseFruitLineCommand(rawTranscript: string): ParsedFruitCommand
     };
   }
 
-  // 2. Partial match while user is mid-sentence: "<fruit> <qty> into"
+  // 2. Partial match while user is mid-sentence: "<fruit> <qty> by"
   const partialSep = cleaned.match(
-    /^(.*?)\s+(\d+(?:\.\d+)?)\s*(?:\*|x|×|into|times|by|at|@)\s*$/i
+    /^(.*?)\s+(\d+(?:\.\d+)?)\s*(?:\*|x|×|into|times|by|buy|at|@)\s*$/i
   );
   if (partialSep) {
     return {
@@ -247,7 +247,7 @@ export function parseQtyPriceCommand(
   if (!cleaned) return null;
 
   const pairSep = cleaned.match(
-    /^(\d+(?:\.\d+)?)\s*(?:\*|x|×|into|times|by|at|@)\s*(\d+(?:\.\d+)?)\s*$/i
+    /^(\d+(?:\.\d+)?)\s*(?:\*|x|×|into|times|by|buy|at|@)\s*(\d+(?:\.\d+)?)\s*$/i
   );
   if (pairSep) {
     return { quantity: pairSep[1], unitPrice: pairSep[2], singleNumber: '' };
