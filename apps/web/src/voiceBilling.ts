@@ -253,6 +253,13 @@ export function parseQtyPriceCommand(
     return { quantity: pairSep[1], unitPrice: pairSep[2], singleNumber: '' };
   }
 
+  const partialPairSep = cleaned.match(
+    /^(\d+(?:\.\d+)?)\s*(?:\*|x|×|into|times|by|buy|at|@)\s*$/i
+  );
+  if (partialPairSep) {
+    return { quantity: partialPairSep[1], unitPrice: '', singleNumber: '' };
+  }
+
   const pairSpace = cleaned.match(/^(\d+(?:\.\d+)?)\s+(\d+(?:\.\d+)?)\s*$/);
   if (pairSpace) {
     return { quantity: pairSpace[1], unitPrice: pairSpace[2], singleNumber: '' };
