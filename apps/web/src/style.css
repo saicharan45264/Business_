@@ -160,3 +160,4 @@ button:disabled[aria-busy="true"]{cursor:wait;opacity:.75}
 .fruit-bills-modal-head h3 { margin:0; color:#165d37; }
 .fruit-bills-table { width:100%; table-layout:auto; }
 @media(max-width:650px){ .fruit-bills-modal { padding:16px; } }
+.send-clicked { background:#e67e22; color:white; }
