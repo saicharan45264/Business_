@@ -155,3 +155,8 @@ button:disabled[aria-busy="true"]{cursor:wait;opacity:.75}
 .voice-transcript { color:#165d37; font-style:italic; }
 .voice-error { color:#b21e1e; font-weight:600; }
 .voice-unsupported { color:#52665a; font-size:0.85rem; }
+.fruit-bills-modal { background:white; color:#222; padding:24px; width:min(960px,95vw); max-height:90vh; overflow-y:auto; border-radius:12px; box-shadow:0 10px 40px #0004; box-sizing:border-box; }
+.fruit-bills-modal-head { display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:14px; }
+.fruit-bills-modal-head h3 { margin:0; color:#165d37; }
+.fruit-bills-table { width:100%; table-layout:auto; }
+@media(max-width:650px){ .fruit-bills-modal { padding:16px; } }
