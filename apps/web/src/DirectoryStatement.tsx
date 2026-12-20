@@ -10,7 +10,7 @@ type PaymentDraft = { total: string; cash: string; account: string; discount: st
 const fmt = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const amount = (n: unknown) => Number(n || 0);
 
-export function DirectoryStatement({ kind, entity, customers, dealers, onClose, onView, onPayment, onLoadPayments, onSetPaymentDate, onDeletePayment }: { kind: string; entity: Entity; customers: Bill[]; dealers: Bill[]; onClose: () => void; onView: (bill: Bill) => void; onPayment: (id: string, payment: { total: string; cash: string; account: string; discount: string; requestKey: string; paymentDate: string; billId?: string }) => Promise<void>; onLoadPayments: (id: string) => Promise<Payment[]>; onSetPaymentDate: (id: string, payment: Payment, date: string) => Promise<void>; onDeletePayment: (id: string, payment: Payment) => Promise<void> }) {
+export function DirectoryStatement({ kind, entity, customers, dealers, onClose, onView, onPayment, onLoadPayments, onSetPaymentDate, onDeletePayment, closeLabel = 'Close' }: { kind: string; entity: Entity; customers: Bill[]; dealers: Bill[]; onClose: () => void; onView: (bill: Bill) => void; onPayment: (id: string, payment: { total: string; cash: string; account: string; discount: string; requestKey: string; paymentDate: string; billId?: string }) => Promise<void>; onLoadPayments: (id: string) => Promise<Payment[]>; onSetPaymentDate: (id: string, payment: Payment, date: string) => Promise<void>; onDeletePayment: (id: string, payment: Payment) => Promise<void>; closeLabel?: string }) {
     const [view, setView] = useState<'bills' | 'payments'>('bills');
     const [payments, setPayments] = useState<Payment[]>([]);
     const [paymentError, setPaymentError] = useState('');
@@ -130,6 +130,6 @@ export function DirectoryStatement({ kind, entity, customers, dealers, onClose, 
                 <div className="statement-table-wrap"><table><thead><tr><th>Date</th><th>Bill</th><th>Bill amount</th><th>Paid</th><th>Total outstanding</th><th>Details</th></tr></thead><tbody>{rows.map((r,i)=><tr key={i}><td>{formatBusinessDate(r.date)}</td><td>{r.isDealer?'DB':'GF'}-{String(r.bill.id).padStart(5,'0')}</td><td>{fmt(r.total)}</td><td>{fmt(r.paid)}</td><td>{fmt(r.totalOutstanding)}</td><td><button className="link-button statement-view" onClick={()=>onView(r.bill)}>View bill</button></td></tr>)}</tbody></table></div>{!rows.length&&<p className="statement-empty">No bills found for this date range.</p>}
             </>}
         </div></div>
-        <div className="bill-actions"><button disabled={busy||(view==='payments'&&(paymentLoading||!!paymentError))} onClick={()=>void download('pdf')}>{busy?'Preparing…':'Save PDF'}</button><button disabled={busy||(view==='payments'&&(paymentLoading||!!paymentError))} onClick={()=>void download('png')}>Save image</button><button className="secondary" onClick={onClose}>Close</button></div>
+        <div className="bill-actions"><button disabled={busy||(view==='payments'&&(paymentLoading||!!paymentError))} onClick={()=>void download('pdf')}>{busy?'Preparing…':'Save PDF'}</button><button disabled={busy||(view==='payments'&&(paymentLoading||!!paymentError))} onClick={()=>void download('png')}>Save image</button><button className="secondary" onClick={onClose}>{closeLabel}</button></div>
     </div></div>;
 }
