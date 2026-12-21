@@ -25,6 +25,7 @@ class DealerLineDto extends LineDto { @IsOptional() @Type(() => Number) @IsInt()
 class DealerBillDto { @Type(() => Number) @IsInt() @Min(1) dealerId!: number; @IsDateString() billDate!: string; @IsOptional() @IsString() @Matches(money) amountPaid?: string; @IsOptional() @IsString() @Matches(money) balance?: string; @IsOptional() @IsString() @Matches(money) transportCharges?: string; @IsOptional() @IsString() @Matches(money) previousDueOverride?: string; @IsString() @IsNotEmpty() requestKey!: string; @IsArray() @ArrayMinSize(1) @ValidateNested({each:true}) @Type(() => DealerLineDto) lines!: DealerLineDto[]; }
 class PaymentHistoryDateDto { @IsString() @Matches(/^-?\d+$/) id!:string; @IsIn(['recorded','earlier bill payment','older payment']) source!:string; @IsDateString({strict:true}) @Matches(/^\d{4}-\d{2}-\d{2}$/) paymentDate!:string; }
 class PaymentHistoryDeleteDto { @IsString() @Matches(/^-?\d+$/) id!:string; @IsIn(['recorded','earlier bill payment','older payment']) source!:string; }
+class PaymentAmountEditDto { @IsString() @Matches(/^\d+$/) eventId!:string; @IsString() @Matches(money) total!:string; @IsString() @Matches(money) cash!:string; @IsString() @Matches(money) account!:string; @IsOptional() @IsString() @Matches(money) discount?:string; }
 class OpeningPaymentDto { @IsOptional() @IsDateString({strict:true}) @Matches(/^\d{4}-\d{2}-\d{2}$/) paymentDate?:string; @IsString() @Matches(money) total!:string; @IsString() @Matches(money) cash!:string; @IsString() @Matches(money) account!:string; @IsOptional() @IsString() @Matches(money) discount?:string; @IsOptional() @IsString() @Matches(/^\d+$/) billId?:string; @IsString() @IsNotEmpty() requestKey!:string; }
 class WhatsappBillDto { @IsString() @Matches(/^[A-Za-z0-9+/]+={0,2}$/) @MaxLength(2800000) pdfBase64!:string; }
 class ReceiptDto { @Type(() => Number) @IsInt() @Min(1) retailerId!: number; @IsString() @Matches(money) amount!: string; @IsIn(['cash','upi']) method!: string; @IsString() @IsNotEmpty() requestKey!: string; }
@@ -211,7 +212,7 @@ class AppController {
  @Get('books/paid-amounts') async allPaidAmounts(@Query('from') from?:string,@Query('to') to?:string){
   for(const [label,value] of [['from',from],['to',to]] as const)if(value&&!/^\d{4}-\d{2}-\d{2}$/.test(value))throw new BadRequestException(`Invalid ${label} date`);
   return (await pool.query(`WITH payments AS (
-   SELECT 'customer'::text AS party_type,p.name AS party_name,e.payment_date,e.occurred_at,
+   SELECT 'customer'::text AS party_type,e.customer_id::text AS party_id,e.id::text AS payment_event_id,p.name AS party_name,e.payment_date,e.occurred_at,
     COALESCE(e.sale_id,cp.sale_id) AS bill_id,('GF-'||lpad(COALESCE(e.sale_id,cp.sale_id)::text,5,'0')) AS bill,
     e.amount_change AS amount,e.cash_change AS cash,e.account_change AS account,e.discount_change AS discount,'recorded'::text AS source
    FROM customer_payment_events e JOIN parties p ON p.id=e.customer_id
@@ -219,13 +220,13 @@ class AppController {
    WHERE e.voided_at IS NULL AND (e.opening_payment_id IS NULL OR cp.voided_at IS NULL)
     AND (e.amount_change<>0 OR e.discount_change<>0)
    UNION ALL
-   SELECT 'customer',p.name,COALESCE(o.payment_date,(cp.created_at AT TIME ZONE 'Asia/Kolkata')::date),cp.created_at,
+   SELECT 'customer',cp.customer_id::text,NULL::text,p.name,COALESCE(o.payment_date,(cp.created_at AT TIME ZONE 'Asia/Kolkata')::date),cp.created_at,
     cp.sale_id,('GF-'||lpad(cp.sale_id::text,5,'0')),cp.total,cp.cash,cp.account,cp.discount,'older payment'
    FROM customer_opening_payments cp JOIN parties p ON p.id=cp.customer_id
    LEFT JOIN customer_payment_date_overrides o ON o.customer_id=cp.customer_id AND o.source_type='older payment' AND o.source_id=cp.id
    WHERE cp.voided_at IS NULL AND NOT EXISTS(SELECT 1 FROM customer_payment_events e WHERE e.opening_payment_id=cp.id)
    UNION ALL
-   SELECT 'customer',p.name,COALESCE(o.payment_date,s.sale_date),s.created_at,s.id,
+   SELECT 'customer',s.retailer_id::text,NULL::text,p.name,COALESCE(o.payment_date,s.sale_date),s.created_at,s.id,
     ('GF-'||lpad(s.id::text,5,'0')),
     COALESCE((SELECT e.previous_paid FROM customer_payment_events e WHERE e.sale_id=s.id AND e.voided_at IS NULL ORDER BY e.id LIMIT 1),s.amount_paid),
     (s.cash_paid-COALESCE((SELECT SUM(e.cash_change) FROM customer_payment_events e WHERE e.sale_id=s.id AND e.voided_at IS NULL),0)),
@@ -234,14 +235,14 @@ class AppController {
    LEFT JOIN customer_payment_date_overrides o ON o.customer_id=s.retailer_id AND o.source_type='earlier bill payment' AND o.source_id=s.id
    WHERE s.deleted_at IS NULL AND COALESCE((SELECT e.previous_paid FROM customer_payment_events e WHERE e.sale_id=s.id AND e.voided_at IS NULL ORDER BY e.id LIMIT 1),s.amount_paid)>0
    UNION ALL
-   SELECT 'dealer',p.name,sp.paid_on,sp.created_at,sp.dealer_bill_id,CASE WHEN sp.dealer_bill_id IS NULL THEN NULL ELSE 'DB-'||lpad(sp.dealer_bill_id::text,5,'0') END,
+   SELECT 'dealer',sp.supplier_id::text,NULL::text,p.name,sp.paid_on,sp.created_at,sp.dealer_bill_id,CASE WHEN sp.dealer_bill_id IS NULL THEN NULL ELSE 'DB-'||lpad(sp.dealer_bill_id::text,5,'0') END,
     sp.amount,sp.cash_paid,sp.account_paid,0,'recorded'
    FROM supplier_payments sp JOIN parties p ON p.id=sp.supplier_id WHERE sp.is_demo=FALSE AND sp.amount<>0
    UNION ALL
-   SELECT 'dealer',p.name,b.bill_date,b.created_at,b.id,('DB-'||lpad(b.id::text,5,'0')),b.amount_paid,b.cash_paid,b.account_paid,0,'earlier bill payment'
+   SELECT 'dealer',b.dealer_id::text,NULL::text,p.name,b.bill_date,b.created_at,b.id,('DB-'||lpad(b.id::text,5,'0')),b.amount_paid,b.cash_paid,b.account_paid,0,'earlier bill payment'
    FROM dealer_bills b JOIN parties p ON p.id=b.dealer_id WHERE b.deleted_at IS NULL AND b.amount_paid>0
   )
-  SELECT party_type,party_name,to_char(payment_date,'YYYY-MM-DD') AS payment_date,occurred_at,bill_id,bill,
+  SELECT party_type,party_id,payment_event_id,party_name,to_char(payment_date,'YYYY-MM-DD') AS payment_date,occurred_at,bill_id,bill,
    amount::text,cash::text,account::text,discount::text,source
   FROM payments WHERE ($1::date IS NULL OR payment_date >= $1::date) AND ($2::date IS NULL OR payment_date <= $2::date)
   ORDER BY payment_date DESC,occurred_at DESC,bill_id DESC NULLS LAST`,[from||null,to||null])).rows;
@@ -270,6 +271,25 @@ class AppController {
  }
  @Get('retailers/:id/payment-history') async customerPaymentHistory(@Param('id') id:string){if(!/^\d+$/.test(id))throw new BadRequestException('Invalid customer');const exists=await pool.query("SELECT id FROM parties WHERE id=$1 AND role='retailer'",[id]);if(!exists.rowCount)throw new BadRequestException('Customer not found');return (await pool.query(`SELECT e.id,to_char(e.payment_date,'YYYY-MM-DD') AS payment_date,e.occurred_at,COALESCE(e.sale_id,cp.sale_id) AS sale_id,e.amount_change::text AS amount,e.discount_change::text AS discount,e.cash_change::text AS cash,e.account_change::text AS account,e.balance_before::text,e.balance_after::text,'recorded' AS source,(e.opening_payment_id IS NOT NULL OR (e.sale_id IS NOT NULL AND e.amount_change>0)) AS deletable FROM customer_payment_events e LEFT JOIN customer_opening_payments cp ON cp.id=e.opening_payment_id WHERE e.customer_id=$1 AND e.voided_at IS NULL AND (e.opening_payment_id IS NULL OR cp.voided_at IS NULL) UNION ALL SELECT -p.id,to_char(COALESCE((SELECT o.payment_date FROM customer_payment_date_overrides o WHERE o.customer_id=p.customer_id AND o.source_type='older payment' AND o.source_id=p.id),(p.created_at AT TIME ZONE 'Asia/Kolkata')::date),'YYYY-MM-DD'),p.created_at,NULL::bigint,p.total::text,p.discount::text,p.cash::text,p.account::text,(GREATEST(pt.opening_balance+pt.balance_adjustment+COALESCE((SELECT SUM(s.total-s.amount_paid) FROM sales s WHERE s.retailer_id=pt.id AND s.deleted_at IS NULL AND s.created_at<=p.created_at),0)-COALESCE((SELECT SUM(cp.balance_effect) FROM customer_opening_payments cp WHERE cp.customer_id=pt.id AND cp.voided_at IS NULL AND cp.created_at<p.created_at),0),0))::text,(GREATEST(pt.opening_balance+pt.balance_adjustment+COALESCE((SELECT SUM(s.total-s.amount_paid) FROM sales s WHERE s.retailer_id=pt.id AND s.deleted_at IS NULL AND s.created_at<=p.created_at),0)-COALESCE((SELECT SUM(cp.balance_effect) FROM customer_opening_payments cp WHERE cp.customer_id=pt.id AND cp.voided_at IS NULL AND cp.created_at<=p.created_at),0),0))::text,'older payment',TRUE FROM customer_opening_payments p JOIN parties pt ON pt.id=p.customer_id WHERE p.customer_id=$1 AND p.voided_at IS NULL AND NOT EXISTS(SELECT 1 FROM customer_payment_events e WHERE e.opening_payment_id=p.id) UNION ALL SELECT -1000000000-s.id,to_char(COALESCE((SELECT o.payment_date FROM customer_payment_date_overrides o WHERE o.customer_id=s.retailer_id AND o.source_type='earlier bill payment' AND o.source_id=s.id),s.sale_date),'YYYY-MM-DD'),s.created_at,s.id,COALESCE((SELECT e.previous_paid FROM customer_payment_events e WHERE e.sale_id=s.id AND e.voided_at IS NULL ORDER BY e.id LIMIT 1),s.amount_paid)::text,'0'::text,(s.cash_paid-COALESCE((SELECT SUM(e.cash_change) FROM customer_payment_events e WHERE e.sale_id=s.id AND e.voided_at IS NULL),0))::text,(s.account_paid-COALESCE((SELECT SUM(e.account_change) FROM customer_payment_events e WHERE e.sale_id=s.id AND e.voided_at IS NULL),0))::text,s.total_due::text,GREATEST(s.total_due-s.amount_paid,0)::text,'earlier bill payment',TRUE FROM sales s WHERE s.retailer_id=$1 AND s.deleted_at IS NULL AND COALESCE((SELECT e.previous_paid FROM customer_payment_events e WHERE e.sale_id=s.id AND e.voided_at IS NULL ORDER BY e.id LIMIT 1),s.amount_paid)>0 ORDER BY occurred_at DESC NULLS LAST,id DESC`,[id])).rows;}
  @Put('retailers/:id/payment-history/date') async updatePaymentHistoryDate(@Param('id') id:string,@Body() d:PaymentHistoryDateDto){if(!/^\d+$/.test(id))throw new BadRequestException('Invalid customer');return transaction(async c=>{let result;if(d.source==='recorded'){result=await c.query('UPDATE customer_payment_events SET payment_date=$1 WHERE id=$2 AND customer_id=$3 AND voided_at IS NULL RETURNING id',[d.paymentDate,d.id,id]);}else{const raw=BigInt(d.id);const sourceId=d.source==='older payment'?-raw:-1000000000n-raw;if(sourceId<=0n)throw new BadRequestException('Invalid payment');const check=d.source==='older payment'?await c.query('SELECT id FROM customer_opening_payments WHERE id=$1 AND customer_id=$2',[String(sourceId),id]):await c.query('SELECT id FROM sales WHERE id=$1 AND retailer_id=$2',[String(sourceId),id]);if(!check.rowCount)throw new BadRequestException('Payment not found');result=await c.query('INSERT INTO customer_payment_date_overrides(customer_id,source_type,source_id,payment_date) VALUES($1,$2,$3,$4) ON CONFLICT(customer_id,source_type,source_id) DO UPDATE SET payment_date=EXCLUDED.payment_date RETURNING source_id',[id,d.source,String(sourceId),d.paymentDate]);}if(!result.rowCount)throw new BadRequestException('Payment not found');return {success:true};});}
+ @Put('retailers/:id/payment-history/amount') async updatePaymentHistoryAmount(@Param('id') id:string,@Body() d:PaymentAmountEditDto){
+  if(!/^\d+$/.test(id))throw new BadRequestException('Invalid customer');
+  return transaction(async c=>{
+   const cust=(await c.query("SELECT opening_balance+balance_adjustment AS opening_balance FROM parties WHERE id=$1 AND role='retailer' FOR UPDATE",[id])).rows[0];
+   if(!cust)throw new BadRequestException('Customer not found');
+   const discount=d.discount||'0';
+   const check=(await c.query('SELECT $1::numeric>0 AS positive,$2::numeric+$3::numeric=$1::numeric AS matches',[d.total,d.cash,d.account])).rows[0];
+   if(!check.positive||!check.matches)throw new BadRequestException('Cash and account amounts must equal the total paid');
+   const ev=(await c.query('SELECT e.id,e.occurred_at,e.opening_payment_id,e.balance_before,cp.balance_effect FROM customer_payment_events e JOIN customer_opening_payments cp ON cp.id=e.opening_payment_id WHERE e.id=$1 AND e.customer_id=$2 AND e.voided_at IS NULL AND cp.voided_at IS NULL AND cp.sale_id IS NULL FOR UPDATE OF e,cp',[d.eventId,id])).rows[0];
+   if(!ev)throw new BadRequestException('Payment not found or already linked to a bill');
+   const currentBalance=(await c.query('SELECT GREATEST($1::numeric+COALESCE((SELECT SUM(total-amount_paid) FROM sales WHERE retailer_id=$2 AND deleted_at IS NULL),0)-COALESCE((SELECT SUM(balance_effect) FROM customer_opening_payments WHERE customer_id=$2 AND voided_at IS NULL),0),0) AS due',[cust.opening_balance,id])).rows[0].due;
+   const newEffect=Number(d.total)+Number(discount),oldEffect=Number(ev.balance_effect),delta=newEffect-oldEffect;
+   if(newEffect>Number(currentBalance)+oldEffect+1e-8)throw new BadRequestException('Payment and discount cannot exceed the customer total outstanding');
+   await c.query('UPDATE customer_opening_payments SET total=$1,cash=$2,account=$3,discount=$4,balance_effect=$5 WHERE id=$6',[d.total,d.cash,d.account,discount,newEffect.toFixed(2),ev.opening_payment_id]);
+   await c.query('UPDATE customer_payment_events SET amount_change=$1,cash_change=$2,account_change=$3,discount_change=$4,balance_after=GREATEST(balance_before-$5::numeric,0) WHERE id=$6',[d.total,d.cash,d.account,discount,newEffect.toFixed(2),ev.id]);
+   await c.query('UPDATE customer_payment_events SET balance_before=GREATEST(balance_before-$1::numeric,0),balance_after=GREATEST(balance_after-$1::numeric,0) WHERE customer_id=$2 AND id<>$3 AND (occurred_at,id)>($4::timestamptz,$3::bigint)',[delta.toFixed(2),id,ev.id,ev.occurred_at]);
+   return {success:true};
+  });
+ }
  @Delete('retailers/:id/payment-history') async deleteCustomerPayment(@Param('id') id:string,@Body() d:PaymentHistoryDeleteDto){
   if(!/^\d+$/.test(id))throw new BadRequestException('Invalid customer');
   return transaction(async c=>{
