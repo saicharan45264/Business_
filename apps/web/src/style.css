@@ -172,3 +172,4 @@ button:disabled[aria-busy="true"]{cursor:wait;opacity:.75}
 .payment-inline-edit { display:grid; gap:6px; min-width:170px; }
 .payment-inline-edit label { display:grid; gap:2px; font-size:0.82rem; }
 .payment-inline-edit input { padding:5px 8px; font-size:0.9rem; }
+.customer-entry-toggle { display:flex; gap:10px; margin:12px 0 16px; flex-wrap:wrap; }
