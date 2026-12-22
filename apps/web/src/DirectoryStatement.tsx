@@ -138,25 +138,46 @@ export function DirectoryStatement({ kind, entity, customers, dealers, onClose, 
                     })),
                     ...inRangePayments.map((p) => {
                         const billId = kind === 'retailer' ? p.sale_id : p.dealer_bill_id;
-                        const billObj = billId ? (kind === 'retailer' ? customers : dealers).find(c => String(c.id) === String(billId)) : undefined;
+                        const linkedBill = billId ? (kind === 'retailer' ? customers : dealers).find(c => String(c.id) === String(billId)) : undefined;
+                        const paidAmt = amount(p.amount);
+                        const discAmt = amount(p.discount);
+                        const balAfter = p.balance_after !== null ? amount(p.balance_after) : amount(entity.to_pay);
+                        const prevDue = p.balance_before !== null ? amount(p.balance_before) : balAfter + paidAmt + discAmt;
+                        const billObj = linkedBill || (kind === 'retailer' ? {
+                            id: `pay-${p.source}-${p.id}`,
+                            is_payment_receipt: true,
+                            sale_date: p.payment_date || '',
+                            created_at: (p as any).occurred_at || p.payment_date || '',
+                            customer: entity.name,
+                            retailer_id: entity.id,
+                            current_total: '0.00',
+                            amount_paid: paidAmt.toFixed(2),
+                            payment_discount: discAmt.toFixed(2),
+                            less_amount: discAmt.toFixed(2),
+                            previous_due: prevDue.toFixed(2),
+                            total_bill: prevDue.toFixed(2),
+                            total_due: prevDue.toFixed(2),
+                            customer_to_pay: balAfter.toFixed(2),
+                            items: [],
+                        } as unknown as Bill : undefined);
                         return {
                             key: `pay-${p.source}-${p.id}`,
                             date: p.payment_date || '',
                             sortTime: String((p as any).occurred_at || p.payment_date || ''),
                             type: 'Payment',
-                            billLabel: billId ? `${kind === 'retailer' ? 'GF' : 'DB'}-${String(billId).padStart(5, '0')}` : '—',
+                            billLabel: billId ? `${kind === 'retailer' ? 'GF' : 'DB'}-${String(billId).padStart(5, '0')}` : (billObj ? 'Payment' : '—'),
                             billObj,
                             billAmount: '—',
-                            paid: fmt(amount(p.amount)),
-                            discount: amount(p.discount) > 0 ? fmt(amount(p.discount)) : '—',
-                            outstanding: p.balance_after === null ? '—' : fmt(amount(p.balance_after)),
+                            paid: fmt(paidAmt),
+                            discount: discAmt > 0 ? fmt(discAmt) : '—',
+                            outstanding: p.balance_after === null ? '—' : fmt(balAfter),
                         };
                     }),
                 ].sort((a, b) => b.date.localeCompare(a.date) || b.sortTime.localeCompare(a.sortTime));
                 return <>
                     <div className="statement-summary-cards"><div><small>Total bills in range</small><strong>{fmt(sum(() => true, 'total'))}</strong></div><div><small>Total paid in range</small><strong>{fmt(totalPaidInRange)}</strong></div><div><small>Current to pay</small><strong>{fmt(amount(entity.to_pay))}</strong></div></div>
                     {paymentLoading && <p>Loading payment history…</p>}{paymentError && <p role="alert">{paymentError}</p>}
-                    <div className="statement-table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Bill</th><th>Bill amount</th><th>Paid</th>{kind === 'retailer' && <th>Discount</th>}<th>Total outstanding</th><th>Details</th></tr></thead><tbody>{combined.map(item => <tr key={item.key}><td>{item.date ? formatBusinessDate(item.date) : '—'}</td><td>{item.type}</td><td>{item.billLabel}</td><td>{item.billAmount}</td><td>{item.paid}</td>{kind === 'retailer' && <td>{item.discount}</td>}<td>{item.outstanding}</td><td>{item.billObj ? <button type="button" className="link-button statement-view" onClick={() => onView(item.billObj!)}>View bill</button> : '—'}</td></tr>)}</tbody></table></div>
+                    <div className="statement-table-wrap"><table><thead><tr><th>Date</th><th>Type</th><th>Bill</th><th>Bill amount</th><th>Paid</th>{kind === 'retailer' && <th>Discount</th>}<th>Total outstanding</th><th>Details</th></tr></thead><tbody>{combined.map(item => <tr key={item.key}><td>{item.date ? formatBusinessDate(item.date) : '—'}</td><td>{item.type}</td><td>{item.billObj ? <button type="button" className="link-button" onClick={() => onView(item.billObj!)}>{item.billLabel}</button> : item.billLabel}</td><td>{item.billAmount}</td><td>{item.paid}</td>{kind === 'retailer' && <td>{item.discount}</td>}<td>{item.outstanding}</td><td>{item.billObj ? <button type="button" className="link-button statement-view" onClick={() => onView(item.billObj!)}>View bill</button> : '—'}</td></tr>)}</tbody></table></div>
                     {!combined.length && !paymentLoading && <p className="statement-empty">No bills or payments found for this date range.</p>}
                 </>;
             })() : isParty && view === 'payments' ? <><div className="statement-summary-cards statement-current-balance"><div><small>Current to pay</small><strong>{fmt(amount(entity.to_pay))}</strong></div></div>{paymentLoading&&<p>Loading payment history…</p>}{paymentError&&<p role="alert">{paymentError}</p>}<div className="statement-table-wrap"><table className="invoice-table payment-history-table"><thead><tr><th>Payment date</th><th>Bill</th><th>Outstanding before</th><th>Paid</th>{kind==='retailer'&&<th>Discount</th>}<th>Cash</th><th>Account</th><th>Outstanding after</th><th>Type</th>{kind==='retailer'&&<th>Action</th>}</tr></thead><tbody>{inRangePayments.map(p=>{const billId=kind==='retailer'?p.sale_id:p.dealer_bill_id;const bill=(kind==='retailer'?customers:dealers).find(c=>String(c.id)===String(billId));return <tr key={`${p.source}-${p.id}`}><td>{formatBusinessDate(p.payment_date)} {p.source==='recorded'&&<button type="button" className="payment-info statement-view" aria-label="Edit payment date" onClick={()=>{setDateEdit(`${p.source}-${p.id}`);setDateValue(p.payment_date||indiaBusinessDate())}}>d</button>}{dateEdit===`${p.source}-${p.id}`&&<div className="payment-date-editor"><input lang="en-GB" type="date" value={dateValue} onChange={e=>setDateValue(e.target.value)}/><button type="button" disabled={savingDate||!dateValue} onClick={async()=>{setSavingDate(true);try{await onSetPaymentDate(entity.id,p,dateValue);setDateEdit('');setPaymentRefresh(v=>v+1)}catch{window.alert('Could not update payment date')}finally{setSavingDate(false)}}}>Save</button><button type="button" className="secondary" onClick={()=>setDateEdit('')}>Cancel</button></div>}</td><td>{billId?(bill?<button type="button" className="link-button" onClick={()=>onView(bill)}>{kind==='retailer'?'GF':'DB'}-{String(billId).padStart(5,'0')}</button>:`${kind==='retailer'?'GF':'DB'}-${String(billId).padStart(5,'0')}`):'—'}</td><td>{p.balance_before===null?'—':fmt(amount(p.balance_before))}</td><td>{fmt(amount(p.amount))}</td>{kind==='retailer'&&<td>{amount(p.discount)>0?fmt(amount(p.discount)):'—'}</td>}<td>{p.cash===null?'—':fmt(amount(p.cash))}</td><td>{p.account===null?'—':fmt(amount(p.account))}</td><td>{p.balance_after===null?'—':fmt(amount(p.balance_after))}</td><td>{p.source==='earlier bill payment'?'Bill payment':amount(p.discount)>0?'Payment + discount':amount(p.amount)<0?'Payment correction':'Payment'}</td>{kind==='retailer'&&<td>{p.deletable&&<button type="button" className="statement-delete statement-view" disabled={savingDate} onClick={async()=>{if(!window.confirm('Delete this payment? The customer balance and linked bill totals will be recalculated.'))return;setSavingDate(true);try{await onDeletePayment(entity.id,p);setPaymentRefresh(v=>v+1)}catch{window.alert('Could not delete this payment')}finally{setSavingDate(false)}}}>Delete</button>}</td>}</tr>})}</tbody></table></div>{!paymentLoading&&!paymentError&&!inRangePayments.length&&<p className="statement-empty">No recorded payments for this date range.</p>}</> : kind === 'fruit' ? <>
