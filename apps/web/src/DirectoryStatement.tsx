@@ -124,26 +124,27 @@ export function DirectoryStatement({ kind, entity, customers, dealers, onClose, 
             {isParty && view === 'all' ? (() => {
                 const totalPaidInRange = inRangePayments.reduce((s, p) => s + amount(p.amount), 0);
                 const combined = [
-                    ...rows.map((r, i) => ({
-                        key: `bill-${r.bill.id}-${i}`,
-                        date: r.date,
-                        sortTime: String((r.bill as any).created_at || r.date || ''),
-                        type: 'Bill',
-                        billLabel: `${r.isDealer ? 'DB' : 'GF'}-${String(r.bill.id).padStart(5, '0')}`,
-                        billObj: r.bill,
-                        billAmount: fmt(r.total),
-                        paid: r.paid > 0 ? fmt(r.paid) : '—',
-                        discount: '—',
-                        outstanding: fmt(r.totalOutstanding),
-                    })),
-                    ...inRangePayments.map((p) => {
-                        const billId = kind === 'retailer' ? p.sale_id : p.dealer_bill_id;
-                        const linkedBill = billId ? (kind === 'retailer' ? customers : dealers).find(c => String(c.id) === String(billId)) : undefined;
+                    ...rows.map((r, i) => {
+                        const disc = amount((r.bill as any).payment_discount);
+                        return {
+                            key: `bill-${r.bill.id}-${i}`,
+                            date: r.date,
+                            sortTime: String((r.bill as any).created_at || r.date || ''),
+                            type: 'Bill',
+                            billLabel: `${r.isDealer ? 'DB' : 'GF'}-${String(r.bill.id).padStart(5, '0')}`,
+                            billObj: r.bill,
+                            billAmount: fmt(r.total),
+                            paid: r.paid > 0 ? fmt(r.paid) : '—',
+                            discount: disc > 0 ? fmt(disc) : '—',
+                            outstanding: fmt(r.totalOutstanding),
+                        };
+                    }),
+                    ...inRangePayments.filter(p => !(kind === 'retailer' ? p.sale_id : p.dealer_bill_id)).map((p) => {
                         const paidAmt = amount(p.amount);
                         const discAmt = amount(p.discount);
                         const balAfter = p.balance_after !== null ? amount(p.balance_after) : amount(entity.to_pay);
                         const prevDue = p.balance_before !== null ? amount(p.balance_before) : balAfter + paidAmt + discAmt;
-                        const billObj = linkedBill || (kind === 'retailer' ? {
+                        const billObj = kind === 'retailer' ? {
                             id: `pay-${p.source}-${p.id}`,
                             is_payment_receipt: true,
                             sale_date: p.payment_date || '',
@@ -159,13 +160,13 @@ export function DirectoryStatement({ kind, entity, customers, dealers, onClose, 
                             total_due: prevDue.toFixed(2),
                             customer_to_pay: balAfter.toFixed(2),
                             items: [],
-                        } as unknown as Bill : undefined);
+                        } as unknown as Bill : undefined;
                         return {
                             key: `pay-${p.source}-${p.id}`,
                             date: p.payment_date || '',
                             sortTime: String((p as any).occurred_at || p.payment_date || ''),
                             type: 'Payment',
-                            billLabel: billId ? `${kind === 'retailer' ? 'GF' : 'DB'}-${String(billId).padStart(5, '0')}` : (billObj ? 'Payment' : '—'),
+                            billLabel: billObj ? 'Payment' : '—',
                             billObj,
                             billAmount: '—',
                             paid: fmt(paidAmt),
