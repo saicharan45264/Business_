@@ -5,7 +5,7 @@ import { billPeriodRange, indiaBusinessDate, formatBusinessDate } from './billDa
 
 type Bill = { id: string; retailer_id?: string; dealer_id?: string; customer?: string; dealer?: string; sale_date?: string; bill_date?: string; current_total?: string; total_due?: string; previous_due?: string; amount_paid?: string; remaining?: number | string; payment_linkable?: boolean; items?: { product_id: string; fruit: string; quantity: number; price_per_box: string; total_price: string }[] };
 type Payment = { id: string; payment_date: string | null; amount: string; discount?: string; cash: string | null; account: string | null; balance_before: string | null; balance_after: string | null; sale_id: string | null; dealer_bill_id?: string | null; source: string; deletable?: boolean };
-type Entity = { id: string; name: string; opening_balance?: string; to_pay?: string };
+type Entity = { id: string; name: string; opening_balance?: string; balance_adjustment?: string; to_pay?: string };
 type PaymentDraft = { total: string; cash: string; account: string; discount: string; date: string };
 const fmt = (n: number) => `₹${n.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const amount = (n: unknown) => Number(n || 0);
@@ -123,7 +123,21 @@ export function DirectoryStatement({ kind, entity, customers, dealers, onClose, 
         <div className="statement-scroll"><div className="statement-report" ref={report}><header className="invoice-header statement-brand"><img src="/giri-fruits-logo.png" alt="Giri Fruits logo"/><div className="invoice-heading"><h1>గిరి ఫ్రూట్స్</h1><h2>ఏలూరు</h2><p>ఓవర్ బ్రిడ్జి డౌన్, దంరో పక్కన, ఏలూరు</p></div></header><h2>{entity.name} — {kind === 'fruit' ? 'Fruit' : kind === 'retailer' ? 'Customer' : 'Dealer'} statement</h2><p>Period: {from ? formatBusinessDate(from) : 'All'} to {to ? formatBusinessDate(to) : 'All'}</p>
             {isParty && view === 'all' ? (() => {
                 const totalPaidInRange = inRangePayments.reduce((s, p) => s + amount(p.amount), 0);
+                const adj = amount(entity.balance_adjustment);
+                const adjustmentRow = Math.abs(adj) > 0.001 ? [{
+                    key: 'balance-adjustment',
+                    date: '',
+                    sortTime: '9999-99-99',
+                    type: 'Balance edit',
+                    billLabel: 'View all',
+                    billObj: undefined as Bill | undefined,
+                    billAmount: adj > 0 ? `+${fmt(adj)}` : '—',
+                    paid: adj < 0 ? fmt(Math.abs(adj)) : '—',
+                    discount: '—',
+                    outstanding: fmt(amount(entity.to_pay)),
+                }] : [];
                 const combined = [
+                    ...adjustmentRow,
                     ...rows.map((r, i) => {
                         const disc = amount((r.bill as any).payment_discount);
                         return {
