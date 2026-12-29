@@ -174,3 +174,4 @@ button:disabled[aria-busy="true"]{cursor:wait;opacity:.75}
 .payment-inline-edit input { padding:5px 8px; font-size:0.9rem; }
 .customer-entry-toggle { display:flex; gap:10px; margin:12px 0 16px; flex-wrap:wrap; }
 .share-message-input { width:100%; box-sizing:border-box; font:inherit; padding:10px; border:1px solid #bfcfc2; border-radius:6px; resize:vertical; }
+.share-message-preview { padding:12px; background:#eef5ef; border:1px solid #bfcfc2; border-radius:8px; white-space:pre-wrap; margin:8px 0; color:#165d37; font-weight:500; }
